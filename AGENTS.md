@@ -24,7 +24,8 @@
 - When something is refused, return `{ ok: false, error: "clear message" }`
 
 ## My rules (add 3 to 5 of your own)
-Write rules about HOW AI should work, not new features.
--
--
--
+- Before starting any task, state the task from tasks.md and the files you will edit; never skip ahead or modify unrelated files.
+- Keep `logic.js` pure and defensive: validate all inputs, never mutate caller data or throw uncaught errors, and never touch the DOM or `localStorage`.
+- After every logic change, verify all tests (`T1`–`T8` plus new tests added below `T8`) pass without altering `T1`–`T8`, `test-tool.js`, or `tests.html`.
+- Keep the UI safe and synchronized: render user text safely (`textContent`, never raw `innerHTML`), save to `localStorage` only after accepted actions, and leave state untouched on refused actions.
+- Write clean, readable vanilla code with small single-purpose functions and clear user-facing error messages; avoid unnecessary complexity or extra libraries.
