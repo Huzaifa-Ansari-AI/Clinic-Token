@@ -1,0 +1,6 @@
+# tasks.md: small steps in order
+
+Write 5 to 8 tasks. Each one needs its rule numbers and a check.
+
+- [ ] Task 1 (R1): ... Check: ...
+- [ ] Task 2 (R_): ... Check: ...
