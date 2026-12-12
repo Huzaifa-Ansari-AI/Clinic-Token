@@ -28,5 +28,75 @@ test("T8 (R6) Nobody waiting gives a clear message", () => {
   refused(clinic(0).callNext());
 });
 
-// MY TESTS (write these after the client change)
-// test("T9 (R8) ...", () => { ... });
+// MY TESTS (T9-T14)
+test("T9 (R2) Same phone in different formats cannot get two waiting tokens", () => {
+  const c = createClinic({ limit: 20 });
+  const first = c.book({ name: "Ali Raza", phone: "0300 1234567" });
+  accepted(first, "First booking");
+  refused(c.book({ name: "Ali Raza", phone: "0300-1234567" }), "Duplicate formatted phone");
+  equal(c.getTokens().length, 1, "Number of tokens");
+});
+
+test("T10 (R1, R6) Invalid inputs are refused without changing state", () => {
+  const c = createClinic({ limit: 20 });
+  refused(c.book({ name: "", phone: "03001234567" }), "Empty name");
+  refused(c.book({ name: "1234", phone: "03001234567" }), "Digits-only name");
+  refused(c.book({ name: "Ali Raza", phone: "03AB-1234567" }), "Letters in phone");
+  refused(c.book({ name: "Ali Raza", phone: "   -  " }), "Phone without digits");
+  refused(c.book({}), "Missing fields");
+  equal(c.getTokens().length, 0, "Number of tokens");
+});
+
+test("T11 (R2, R4, R5) Same phone can re-book after called or cancelled", () => {
+  const c = createClinic({ limit: 20 });
+  accepted(c.book({ name: "Ali Raza", phone: "0300-1234567" }), "First booking");
+  accepted(c.callNext(), "Call next");
+  const afterCalled = c.book({ name: "Ali Raza", phone: "0300 1234567" });
+  accepted(afterCalled, "Re-book after called");
+  equal(afterCalled.token, 2, "New token after called");
+
+  accepted(c.cancel(2), "Cancel rebooked token");
+  const afterCancelled = c.book({ name: "Ali Raza", phone: "03001234567" });
+  accepted(afterCancelled, "Re-book after cancelled");
+  equal(afterCancelled.token, 3, "New token after cancelled");
+});
+
+test("T12 (R4, R6) Cancelling missing, called, or cancelled tokens is refused", () => {
+  const c = createClinic({ limit: 20 });
+  accepted(c.book({ name: "Ali Raza", phone: "0300-1111111" }), "Booking 1");
+  accepted(c.book({ name: "Sara Khan", phone: "0300-2222222" }), "Booking 2");
+
+  refused(c.cancel(99), "Missing token");
+  accepted(c.callNext(), "Call next");
+  refused(c.cancel(1), "Called token");
+  accepted(c.cancel(2), "Cancel waiting token");
+  refused(c.cancel(2), "Already cancelled token");
+
+  equal(statusOf(c, 1), "called", "Token 1 status");
+  equal(statusOf(c, 2), "cancelled", "Token 2 status");
+});
+
+test("T13 (R3, R6) limit 0 refuses all bookings", () => {
+  const c = createClinic({ limit: 0 });
+  const r = c.book({ name: "Ali Raza", phone: "0300-1234567" });
+  refused(r, "Booking at limit 0");
+  equal(c.getTokens().length, 0, "Number of tokens");
+});
+
+test("T14 (R1, R3, R4, R7) Restored saved tokens keep status and next token continuity", () => {
+  const saved = [
+    { token: 1, name: "Ali Raza", phone: "0300-1111111", status: "called" },
+    { token: 2, name: "Sara Khan", phone: "0300-2222222", status: "waiting" },
+    { token: 3, name: "Mina Asif", phone: "0300-3333333", status: "cancelled" }
+  ];
+  const c = createClinic({ limit: 20, tokens: saved });
+
+  equal(c.getTokens().length, 3, "Restored token count");
+  equal(statusOf(c, 1), "called", "Token 1 status");
+  equal(statusOf(c, 2), "waiting", "Token 2 status");
+  equal(statusOf(c, 3), "cancelled", "Token 3 status");
+
+  const r = c.book({ name: "New Patient", phone: "0300-4444444" });
+  accepted(r, "Booking after restore");
+  equal(r.token, 4, "Next token continues after max (highest was cancelled)");
+});
