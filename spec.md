@@ -42,3 +42,5 @@ Provide a simple, reliable, single-day queue management web page for small clini
 ## Change log
 - Version 1: Initial complete specification from `client-brief.md`, `AGENTS.md`, and user validation requirements.
 - Version 2: Added production-ready validation details (digits-only name rejection, 2+ char letter check and 11-digit mobile/landline rule in UI), confirmation prompts, accessibility (`aria-live`), and multi-tab `storage` sync.
+- Version 3: Final polish — saved tokens are validated and de-duplicated on restore (with new tests `T15`–`T16`), invalid booking fields use `aria-errormessage`, a no-JavaScript notice was added, and a plain-English `README.md` was written.
+- Version 4: Reliability fix — **Start new day** and **Cancel** now use an accessible in-page confirmation dialog instead of `window.confirm`, so they work when browser dialogs are blocked. Confirmation resolves from the clicked button (not the delayed `close` event), so the action still runs in a background tab, and the daily-limit message points staff to **Start new day**.

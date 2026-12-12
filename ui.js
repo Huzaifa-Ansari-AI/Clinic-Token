@@ -26,6 +26,11 @@
       phoneInput: document.getElementById("patient-phone"),
       callNextButton: document.getElementById("call-next"),
       resetDayButton: document.getElementById("reset-day"),
+      confirmDialog: document.getElementById("confirm-dialog"),
+      confirmTitle: document.getElementById("confirm-dialog-title"),
+      confirmMessage: document.getElementById("confirm-dialog-message"),
+      confirmCancel: document.getElementById("confirm-cancel"),
+      confirmAccept: document.getElementById("confirm-accept"),
       tokenList: document.getElementById("token-list"),
       emptyState: document.getElementById("empty-state"),
       emptyTitle: document.querySelector("#empty-state .empty-state__title"),
@@ -96,6 +101,14 @@
     return { ok: true, name: name, phone: phone };
   }
 
+  function describeBookingError(errorText) {
+    var message = errorText || "The booking was refused.";
+    if (message === "Daily limit of " + DAILY_LIMIT + " patients reached.") {
+      return message + " Use Start new day to reset the queue.";
+    }
+    return message;
+  }
+
   function handleBookSubmit(event) {
     event.preventDefault();
 
@@ -112,8 +125,13 @@
 
     var result = clinic.book({ name: validation.name, phone: validation.phone });
     if (!result.ok) {
-      setStatusMessage(result.error || "The booking was refused.", "error");
+      setStatusMessage(describeBookingError(result.error), "error");
       return;
+    }
+
+    // The new token is waiting, so show it even if a different filter is active.
+    if (activeFilter !== "all" && activeFilter !== "waiting") {
+      setActiveFilter("all");
     }
 
     elements.bookingForm.reset();
@@ -160,36 +178,130 @@
       return;
     }
 
-    var confirmed = window.confirm(
-      "Cancel token #" + entry.token + " for " + entry.name + "? This cannot be undone."
-    );
-    if (!confirmed) {
-      return;
-    }
+    askForConfirmation({
+      title: "Cancel this token?",
+      message: "Cancel token #" + entry.token + " for " + entry.name + "? This cannot be undone.",
+      cancelLabel: "Keep token",
+      confirmLabel: "Cancel token"
+    }).then(function (confirmed) {
+      if (!confirmed) {
+        return;
+      }
 
-    var result = clinic.cancel(tokenNumber);
-    if (!result.ok) {
-      setStatusMessage(result.error || "That token could not be cancelled.", "error");
-      return;
-    }
+      var latest = findToken(clinic.getTokens(), tokenNumber);
+      if (!latest) {
+        setStatusMessage("Token #" + tokenNumber + " was not found.", "error");
+        return;
+      }
 
-    finishAcceptedAction("Token #" + entry.token + " for " + entry.name + " has been cancelled.");
+      var result = clinic.cancel(tokenNumber);
+      if (!result.ok) {
+        setStatusMessage(result.error || "That token could not be cancelled.", "error");
+        return;
+      }
+
+      finishAcceptedAction("Token #" + latest.token + " for " + latest.name + " has been cancelled.");
+    });
   }
 
   function handleResetDay() {
-    var confirmed = window.confirm(
-      "Start a new day? This will clear all tokens from today and cannot be undone."
-    );
-    if (!confirmed) {
-      return;
+    askForConfirmation({
+      title: "Start a new day?",
+      message: "This will clear all tokens from today, reset the daily limit, and cannot be undone.",
+      cancelLabel: "Keep today's queue",
+      confirmLabel: "Start new day"
+    }).then(function (confirmed) {
+      if (!confirmed) {
+        return;
+      }
+
+      clinic = createClinic({ limit: DAILY_LIMIT });
+      setActiveFilter("all");
+      elements.bookingForm.reset();
+      clearInvalidFields();
+      finishAcceptedAction("New day started. All tokens have been cleared.");
+      elements.nameInput.focus();
+    });
+  }
+
+  function askForConfirmation(options) {
+    var dialog = elements.confirmDialog;
+    if (!dialog || typeof dialog.showModal !== "function") {
+      return Promise.resolve(window.confirm(options.message));
+    }
+    if (dialog.open) {
+      return Promise.resolve(false);
     }
 
-    clinic = createClinic({ limit: DAILY_LIMIT });
-    setActiveFilter("all");
-    elements.bookingForm.reset();
-    clearInvalidFields();
-    finishAcceptedAction("New day started. All tokens have been cleared.");
-    elements.nameInput.focus();
+    elements.confirmTitle.textContent = options.title;
+    elements.confirmMessage.textContent = options.message;
+    elements.confirmCancel.textContent = options.cancelLabel || "Cancel";
+    elements.confirmAccept.textContent = options.confirmLabel || "Confirm";
+    dialog.returnValue = "";
+
+    return new Promise(function (resolve) {
+      var settled = false;
+
+      function detach() {
+        elements.confirmAccept.removeEventListener("click", handleAccept);
+        elements.confirmCancel.removeEventListener("click", handleCancel);
+        dialog.removeEventListener("cancel", handleCancelEvent);
+        dialog.removeEventListener("close", handleClose);
+      }
+
+      function finish(confirmed) {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        detach();
+        resolve(confirmed);
+      }
+
+      function closeWith(result) {
+        if (dialog.open) {
+          dialog.close(result);
+        }
+      }
+
+      // Resolve from the button click itself instead of waiting for the
+      // dialog "close" event, which some browsers delay or skip in background
+      // tabs. This keeps Start new day and Cancel working reliably.
+      function handleAccept(event) {
+        event.preventDefault();
+        finish(true);
+        closeWith("confirm");
+      }
+
+      function handleCancel(event) {
+        event.preventDefault();
+        finish(false);
+        closeWith("cancel");
+      }
+
+      function handleCancelEvent() {
+        finish(false);
+      }
+
+      function handleClose() {
+        finish(dialog.returnValue === "confirm");
+      }
+
+      elements.confirmAccept.addEventListener("click", handleAccept);
+      elements.confirmCancel.addEventListener("click", handleCancel);
+      dialog.addEventListener("cancel", handleCancelEvent);
+      dialog.addEventListener("close", handleClose);
+
+      try {
+        dialog.showModal();
+      } catch (error) {
+        detach();
+        resolve(window.confirm(options.message));
+        return;
+      }
+
+      elements.confirmCancel.focus();
+    });
   }
 
   function handleStorageSync(event) {

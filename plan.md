@@ -3,9 +3,10 @@
 ## Files
 - `logic.js`: Pure business rules only (`createClinic`). Holds no DOM or `localStorage` references. Loaded via normal `<script src="logic.js"></script>`.
 - `ui.js`: Browser UI controller and persistence layer. Initializes `createClinic` from `localStorage`, validates UI form inputs (2+ char letter name, exact 11-digit phone), wires form/button/filter/storage events, updates DOM safely with `textContent`, and saves state to `localStorage` only after accepted actions.
-- `index.html`: Reception desk page markup and responsive CSS styling (accessible labels, visible focus states, `aria-live="polite"` status banner, Now Serving card, capacity summary, filters, token list, and Start New Day button). Loads `logic.js` and `ui.js` via normal `<script>` tags (no `type="module"`).
-- `tests.js`: Keeps provided tests `T1`–`T8` unchanged; adds `T9`–`T14` at the bottom to cover phone formatting equivalence, invalid inputs, re-booking after `called`/`cancelled`, invalid cancels, `limit: 0`, and saved `tokens` continuity.
+- `index.html`: Reception desk page markup and responsive CSS styling (accessible labels, visible focus states, `aria-live="polite"` status banner, Now Serving card, capacity summary, filters, token list, Start New Day button, and an accessible `<dialog>` used to confirm destructive actions). Loads `logic.js` and `ui.js` via normal `<script>` tags (no `type="module"`).
+- `tests.js`: Keeps provided tests `T1`–`T8` unchanged; adds `T9`–`T16` at the bottom to cover phone formatting equivalence, invalid inputs, re-booking after `called`/`cancelled`, invalid cancels, `limit: 0`, saved `tokens` continuity, defensive saved-data cleanup, and caller-mutation safety.
 - `test-tool.js` & `tests.html`: Unchanged test runner.
+- `README.md`: Short, plain-English guide covering what the app does, how to run it, the queue rules, project files, and tests.
 
 ## Data
 - **Token object** (stored in `logic.js` and returned by `getTokens()`):
@@ -40,14 +41,16 @@ In `logic.js` (`createClinic({ limit, tokens } = {})`):
 In `ui.js`:
 - `loadSavedTokens()` / `saveTokens(tokens)` *(R7)*: safely reads/writes `"clinic_tokens_v1"` in `localStorage`.
 - `validateUiBooking(name, phone)` *(R1)*: checks trimmed `name` is `>= 2` chars with at least one letter, and normalized `phone` matches `/^\d{11}$/`.
-- `setStatusMessage(text, isError)` *(R6)*: updates accessible feedback banner cleanly.
+- `setStatusMessage(text, tone)` *(R6)*: updates the accessible feedback banner with an `"info"`, `"success"`, or `"error"` tone.
 - `render()` *(R6, features)*: updates Now Serving banner (most recently called token), daily capacity (`used / 20`), status counts, and filtered token list using `textContent` only (never raw `innerHTML` for user data) with per-row Cancel buttons on `waiting` tokens.
-- Event handlers: `handleBookSubmit`, `handleCallNext`, `handleCancelClick` (with confirmation), `handleFilterChange`, `handleResetDay` (with confirmation), and `handleStorageSync` (`window` `"storage"` listener for multi-tab sync).
+- `askForConfirmation({ title, message, cancelLabel, confirmLabel })`: opens the in-page `<dialog>` and resolves to `true` or `false` from the clicked button (with `cancel`/`close` fallbacks), so destructive actions work even when native browser dialogs are blocked or the `close` event is delayed in a background tab.
+- Event handlers: `handleBookSubmit`, `handleCallNext`, `handleTokenListClick` (in-page confirmation), `handleFilterClick`, `handleResetDay` (in-page confirmation), and `handleStorageSync` (`window` `"storage"` listener for multi-tab sync).
 
 ## How we will test
-1. **Automated unit tests (`tests.html`):** Verify all starter tests `T1`–`T8` pass untouched, plus `T9`–`T14` covering edge cases.
+1. **Automated unit tests (`tests.html`):** Verify all starter tests `T1`–`T8` pass untouched, plus `T9`–`T16` covering edge cases.
 2. **Manual browser verification (`index.html`):**
    - Book valid 11-digit mobile and landline numbers; verify sequential token numbers and Now Serving / capacity updates.
    - Verify invalid inputs (empty name, `"1234"` name, `<11` or `>11` digit phone, letters in phone) show clear errors without losing input values or changing state.
    - Verify duplicate waiting phone with different formatting (`"0300 1234567"` vs `"0300-1234567"`) is refused, and re-booking works after `called` or `cancelled`.
    - Verify `Cancel` confirmation, `Call Next` lowest-waiting order, daily limit `20` enforcement, and `localStorage` persistence on refresh + sync across two open tabs + confirmed **Start New Day** reset.
+   - Verify **Start New Day** and **Cancel** still work when `window.confirm` is blocked, and that the daily-limit message tells staff to use **Start New Day**.

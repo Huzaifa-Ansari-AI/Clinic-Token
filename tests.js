@@ -100,3 +100,42 @@ test("T14 (R1, R3, R4, R7) Restored saved tokens keep status and next token cont
   accepted(r, "Booking after restore");
   equal(r.token, 4, "Next token continues after max (highest was cancelled)");
 });
+
+test("T15 (R7) Invalid or duplicate saved tokens are dropped safely", () => {
+  const c = createClinic({
+    limit: 20,
+    tokens: [
+      { token: 1, name: "Ali Raza", phone: "0300 1111111", status: "waiting" },
+      { token: 1, name: "Duplicate Token", phone: "0300 2222222", status: "waiting" },
+      { token: 2, name: "", phone: "0300 3333333", status: "waiting" },
+      { token: 3, name: "Sara Khan", phone: "03AB", status: "waiting" },
+      { token: 4, name: "Mina Asif", phone: "0300 4444444", status: "bogus" },
+      { token: 5, name: "Umar Farooq", phone: "0300 5555555", status: "called" }
+    ]
+  });
+
+  const tokens = c.getTokens();
+  equal(tokens.length, 2, "Valid saved token count");
+  equal(tokens[0].token, 1, "First valid saved token");
+  equal(tokens[1].token, 5, "Second valid saved token");
+  equal(statusOf(c, 5), "called", "Restored status");
+
+  const r = c.book({ name: "New Patient", phone: "0300-6666666" });
+  accepted(r, "Booking after invalid saved data");
+  equal(r.token, 6, "Next token after highest valid token");
+});
+
+test("T16 (R7) Saved tokens and getTokens copies cannot corrupt clinic state", () => {
+  const saved = [{ token: 1, name: "Ali Raza", phone: "0300-1111111", status: "waiting" }];
+  const c = createClinic({ limit: 20, tokens: saved });
+
+  saved[0].status = "cancelled";
+  saved[0].name = "Changed";
+  equal(statusOf(c, 1), "waiting", "Status after caller mutation");
+
+  const copy = c.getTokens();
+  copy[0].status = "called";
+  copy[0].name = "Changed";
+  equal(statusOf(c, 1), "waiting", "Status after getTokens mutation");
+  equal(c.getTokens()[0].name, "Ali Raza", "Name after getTokens mutation");
+});

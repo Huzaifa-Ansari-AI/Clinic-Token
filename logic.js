@@ -62,6 +62,7 @@ function sanitizeSavedTokens(rawTokens) {
     return [];
   }
   const safeList = [];
+  const usedTokens = Object.create(null);
   for (let i = 0; i < rawTokens.length; i++) {
     const item = rawTokens[i];
     if (!item || typeof item !== "object") {
@@ -71,16 +72,23 @@ function sanitizeSavedTokens(rawTokens) {
       typeof item.token !== "number" ||
       !Number.isInteger(item.token) ||
       item.token < 1 ||
-      typeof item.name !== "string" ||
-      typeof item.phone !== "string" ||
+      usedTokens[item.token] ||
       !VALID_STATUSES[item.status]
     ) {
       continue;
     }
+
+    const nameCheck = parseName(item.name);
+    const phoneCheck = parsePhone(item.phone);
+    if (!nameCheck.ok || !phoneCheck.ok) {
+      continue;
+    }
+
+    usedTokens[item.token] = true;
     safeList.push({
       token: item.token,
-      name: item.name.trim(),
-      phone: item.phone.trim(),
+      name: nameCheck.value,
+      phone: phoneCheck.display,
       status: item.status
     });
   }

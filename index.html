@@ -532,6 +532,75 @@
       font-size: 0.8rem;
     }
 
+    .button--danger {
+      background: var(--danger);
+      color: #ffffff;
+      box-shadow: 0 8px 18px rgba(180, 35, 24, 0.24);
+    }
+
+    .button--danger:hover {
+      background: #8f1d13;
+    }
+
+    /* Confirmation dialog */
+    .confirm-dialog {
+      width: min(440px, calc(100% - 2rem));
+      max-width: none;
+      max-height: calc(100% - 2rem);
+      overflow: auto;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-md);
+    }
+
+    .confirm-dialog::backdrop {
+      background: rgba(8, 29, 26, 0.62);
+      backdrop-filter: blur(3px);
+    }
+
+    .confirm-dialog[open] {
+      animation: dialog-in 0.16s ease-out;
+    }
+
+    @keyframes dialog-in {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .confirm-dialog__panel {
+      padding: clamp(1.15rem, 3vw, 1.6rem);
+    }
+
+    .confirm-dialog__title {
+      font-size: 1.15rem;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+    }
+
+    .confirm-dialog__message {
+      margin-top: 0.4rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+      overflow-wrap: anywhere;
+    }
+
+    .confirm-dialog__actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.6rem;
+      margin-top: 1.25rem;
+    }
+
     /* Queue */
     .queue-card__header {
       display: flex;
@@ -671,6 +740,17 @@
       color: var(--muted);
     }
 
+    /* No-JavaScript notice */
+    .noscript {
+      margin: 1rem auto 0;
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--danger-line);
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+      color: #8f1d13;
+      font-weight: 600;
+    }
+
     /* Footer */
     .app-footer {
       padding: 0 0 2rem;
@@ -771,6 +851,10 @@
         min-height: 44px;
         padding: 0.55rem 0.9rem;
       }
+
+      .confirm-dialog__actions .button {
+        flex: 1 1 100%;
+      }
     }
 
     @media (max-width: 480px) {
@@ -809,6 +893,12 @@
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <noscript>
+    <div class="container">
+      <p class="noscript">This page needs JavaScript to manage the queue. Please turn it on and reload.</p>
+    </div>
+  </noscript>
 
   <header class="app-header">
     <div class="container app-header__inner">
@@ -880,6 +970,7 @@
               placeholder="e.g. Ali Raza"
               required
               aria-describedby="booking-hint"
+              aria-errormessage="status-message"
             >
           </div>
 
@@ -895,10 +986,11 @@
               placeholder="0300 1234567"
               required
               aria-describedby="booking-hint"
+              aria-errormessage="status-message"
             >
           </div>
 
-          <p class="hint" id="booking-hint">Name needs 2 or more characters. Phone needs exactly 11 digits; spaces and dashes are fine.</p>
+          <p class="hint" id="booking-hint">Name needs 2+ characters with at least one letter. Phone needs exactly 11 digits; spaces and dashes are fine.</p>
 
           <button type="submit" class="button button--primary button--block">Book token</button>
         </form>
@@ -933,9 +1025,20 @@
   <footer class="app-footer">
     <div class="container app-footer__inner">
       <p>Daily limit: 20 patients. Cancelled tokens do not count.</p>
-      <p>One waiting token per phone number.</p>
+      <p>One waiting token per phone number. Data stays in this browser.</p>
     </div>
   </footer>
+
+  <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    <form method="dialog" class="confirm-dialog__panel">
+      <h2 class="confirm-dialog__title" id="confirm-dialog-title">Start a new day?</h2>
+      <p class="confirm-dialog__message" id="confirm-dialog-message">This will clear all tokens from today and cannot be undone.</p>
+      <div class="confirm-dialog__actions">
+        <button type="submit" class="button button--ghost" value="cancel" id="confirm-cancel">Keep today&rsquo;s queue</button>
+        <button type="submit" class="button button--danger" value="confirm" id="confirm-accept">Start new day</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="logic.js"></script>
   <script src="ui.js"></script>
