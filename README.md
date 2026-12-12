@@ -14,6 +14,8 @@ Book a token → call the next patient → keep the queue moving.
 
 </div>
 
+Live App: https://clinic-token-eta.vercel.app/
+
 > **No installs. No build step. No backend.** Just open the page in a browser.
 
 ---
