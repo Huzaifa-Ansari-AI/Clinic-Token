@@ -1,8 +1,943 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Clinic Tokens</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Reception desk queue for issuing, calling, and cancelling clinic tokens.">
+  <title>Clinic Tokens | Reception Desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M28 14h8v14h14v8H36v14h-8V36H14v-8h14z' fill='%23ffffff'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #eef4f2;
+      --bg-accent: #d7e8e3;
+      --surface: #ffffff;
+      --surface-muted: #f6faf8;
+      --ink: #142a27;
+      --muted: #5b7370;
+      --line: #d8e4e0;
+      --line-strong: #b9cec8;
+      --brand: #0f766e;
+      --brand-strong: #0b5f58;
+      --brand-soft: #e2f2ee;
+      --danger: #b42318;
+      --danger-soft: #fef3f2;
+      --danger-line: #f2c4bf;
+      --success: #16794a;
+      --success-soft: #e8f7ef;
+      --success-line: #bfe6cf;
+      --waiting: #8a4b08;
+      --waiting-soft: #fdf1d7;
+      --waiting-dot: #d97706;
+      --called: #16794a;
+      --called-soft: #e8f7ef;
+      --called-dot: #16a34a;
+      --cancelled: #5b6b78;
+      --cancelled-soft: #edf1f4;
+      --cancelled-dot: #94a3b8;
+      --focus: #0e7490;
+      --shadow-sm: 0 1px 2px rgba(20, 42, 39, 0.05), 0 2px 6px rgba(20, 42, 39, 0.05);
+      --shadow-md: 0 14px 36px rgba(20, 42, 39, 0.12);
+      --radius: 18px;
+      --radius-sm: 12px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--ink);
+      background:
+        radial-gradient(1100px 520px at 100% -10%, var(--bg-accent), transparent 70%),
+        var(--bg);
+    }
+
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .container {
+      width: min(1120px, calc(100% - 2.5rem));
+      margin-inline: auto;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      top: -100px;
+      left: 1rem;
+      z-index: 100;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--brand-strong);
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: var(--shadow-md);
+    }
+
+    .skip-link:focus {
+      top: 1rem;
+    }
+
+    /* Header */
+    .app-header {
+      padding: 1.1rem 0;
+      background: rgba(255, 255, 255, 0.82);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(8px);
+    }
+
+    .app-header__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      min-width: 0;
+    }
+
+    .brand__mark {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 2.9rem;
+      height: 2.9rem;
+      border-radius: 14px;
+      color: #ffffff;
+      background: linear-gradient(145deg, #14958a, var(--brand));
+      box-shadow: 0 8px 18px rgba(15, 118, 110, 0.28);
+    }
+
+    .brand__mark svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    .brand__title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand__subtitle {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Main layout */
+    .main {
+      display: grid;
+      gap: 1.25rem;
+      padding: 2rem 0 2.5rem;
+    }
+
+    /* Now serving */
+    .now-serving {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 1.5rem;
+      overflow: hidden;
+      padding: clamp(1.4rem, 3vw, 2.25rem);
+      border-radius: var(--radius);
+      color: #f4fffc;
+      background:
+        radial-gradient(600px 220px at 85% 0%, rgba(255, 255, 255, 0.16), transparent 65%),
+        linear-gradient(135deg, #0b5f58 0%, #0f766e 55%, #0c7069 100%);
+      box-shadow: var(--shadow-md);
+    }
+
+    .now-serving::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      bottom: -150px;
+      width: 300px;
+      height: 300px;
+      border: 42px solid rgba(255, 255, 255, 0.06);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .now-serving__copy {
+      position: relative;
+      z-index: 1;
+      min-width: 0;
+    }
+
+    .now-serving__heading {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #e4f9f5;
+    }
+
+    .now-serving__name {
+      margin-top: 0.35rem;
+      font-size: clamp(1.35rem, 3vw, 2rem);
+      font-weight: 750;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    .now-serving__note {
+      margin-top: 0.45rem;
+      font-size: 0.9rem;
+      color: #c9ece6;
+    }
+
+    .now-serving__badge {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+      min-width: 6.4rem;
+      padding: 0.75rem 1.35rem 0.9rem;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 20px;
+      background: rgba(3, 39, 36, 0.3);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      text-align: center;
+    }
+
+    .now-serving__badge-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #e4f9f5;
+    }
+
+    .now-serving__token {
+      font-size: clamp(3.5rem, 9vw, 5.5rem);
+      font-weight: 850;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+
+    /* Queue summary */
+    .summary__grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    .summary-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      padding: 0.95rem 1.1rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .summary-card--capacity {
+      border-color: #b9ddd6;
+      background: linear-gradient(180deg, #ffffff, var(--brand-soft));
+    }
+
+    .summary-card__value {
+      font-size: 1.7rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .summary-card__slash {
+      padding: 0 0.15rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .summary-card__label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      flex: none;
+    }
+
+    .dot--waiting {
+      background: var(--waiting-dot);
+    }
+
+    .dot--called {
+      background: var(--called-dot);
+    }
+
+    .dot--cancelled {
+      background: var(--cancelled-dot);
+    }
+
+    .dot--capacity {
+      background: var(--brand);
+    }
+
+    /* Feedback banner */
+    .status-message {
+      padding: 0.8rem 1rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      font-size: 0.9rem;
+      font-weight: 550;
+    }
+
+    .status-message:empty {
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    .status-message[data-tone="info"] {
+      border-color: #bfe3dc;
+      background: var(--brand-soft);
+      color: var(--brand-strong);
+    }
+
+    .status-message[data-tone="success"] {
+      border-color: var(--success-line);
+      background: var(--success-soft);
+      color: #0e5c3a;
+    }
+
+    .status-message[data-tone="error"] {
+      border-color: var(--danger-line);
+      background: var(--danger-soft);
+      color: #8f1d13;
+    }
+
+    /* Workspace cards */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(300px, 370px) minmax(0, 1fr);
+      align-items: start;
+      gap: 1.25rem;
+    }
+
+    .card {
+      padding: clamp(1.15rem, 2.5vw, 1.6rem);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card h2 {
+      font-size: 1.12rem;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+    }
+
+    .card__intro {
+      margin-top: 0.25rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Booking form */
+    .booking-form {
+      display: grid;
+      gap: 1rem;
+      margin-top: 1.2rem;
+    }
+
+    .field {
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .field label {
+      font-size: 0.85rem;
+      font-weight: 650;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 0.72rem 0.85rem;
+      border: 1px solid #c7d7d3;
+      border-radius: 10px;
+      background: #fbfdfc;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .field input::placeholder {
+      color: #5f7571;
+    }
+
+    .field input:hover {
+      border-color: #a9c3bd;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--focus);
+      background: #ffffff;
+      box-shadow: 0 0 0 4px rgba(14, 116, 144, 0.14);
+    }
+
+    .field input[aria-invalid="true"] {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .field input[aria-invalid="true"]:focus {
+      box-shadow: 0 0 0 4px rgba(180, 35, 24, 0.14);
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    /* Buttons */
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-height: 44px;
+      padding: 0.65rem 1rem;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 650;
+      line-height: 1.2;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
+    }
+
+    .button:active {
+      transform: translateY(1px);
+    }
+
+    .button--primary {
+      background: var(--brand);
+      color: #ffffff;
+      box-shadow: 0 8px 18px rgba(15, 118, 110, 0.22);
+    }
+
+    .button--primary:hover {
+      background: var(--brand-strong);
+    }
+
+    .button--block {
+      width: 100%;
+    }
+
+    .button--ghost {
+      border-color: var(--line);
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    .button--ghost:hover {
+      border-color: var(--line-strong);
+      background: var(--surface-muted);
+    }
+
+    .button--danger-ghost {
+      border-color: var(--danger-line);
+      background: #ffffff;
+      color: var(--danger);
+    }
+
+    .button--danger-ghost:hover {
+      border-color: #e4a9a2;
+      background: var(--danger-soft);
+    }
+
+    .button--small {
+      min-height: 36px;
+      padding: 0.4rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+
+    /* Queue */
+    .queue-card__header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .queue-card__header .button {
+      flex: none;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 1.1rem;
+    }
+
+    .filter {
+      min-height: 40px;
+      padding: 0.45rem 0.85rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 0.85rem;
+      font-weight: 650;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .filter:hover {
+      border-color: #a9c8c1;
+      background: var(--surface-muted);
+    }
+
+    .filter[aria-pressed="true"] {
+      border-color: var(--brand);
+      background: var(--brand);
+      color: #ffffff;
+      box-shadow: 0 6px 14px rgba(15, 118, 110, 0.22);
+    }
+
+    /* Token rows (rendered by ui.js) */
+    .token-list {
+      margin-top: 0.35rem;
+    }
+
+    .token-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 0.85rem;
+      padding: 0.85rem 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .token-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2.8rem;
+      padding: 0.35rem 0.6rem;
+      border-radius: 9px;
+      background: var(--brand-soft);
+      color: var(--brand-strong);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .token-details {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .token-name {
+      font-weight: 650;
+      overflow-wrap: anywhere;
+    }
+
+    .token-phone {
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.28rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .status-pill--waiting {
+      background: var(--waiting-soft);
+      color: var(--waiting);
+    }
+
+    .status-pill--called {
+      background: var(--called-soft);
+      color: var(--called);
+    }
+
+    .status-pill--cancelled {
+      background: var(--cancelled-soft);
+      color: var(--cancelled);
+    }
+
+    .token-row .button[data-cancel] {
+      justify-self: end;
+    }
+
+    /* Empty state */
+    .empty-state {
+      margin-top: 1rem;
+      padding: 2rem 1rem;
+      border: 1px dashed #c7d7d3;
+      border-radius: var(--radius-sm);
+      background: var(--surface-muted);
+      text-align: center;
+    }
+
+    .empty-state__title {
+      font-weight: 750;
+    }
+
+    .empty-state__text {
+      margin-top: 0.2rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Footer */
+    .app-footer {
+      padding: 0 0 2rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .app-footer__inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem 1.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--line);
+    }
+
+    /* Responsive */
+    @media (min-width: 901px) {
+      .booking-card {
+        position: sticky;
+        top: 1.25rem;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 720px) {
+      .now-serving {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.1rem;
+      }
+
+      .now-serving__badge {
+        justify-self: start;
+        flex-direction: row;
+        align-items: baseline;
+        gap: 0.6rem;
+        padding: 0.5rem 1rem 0.65rem;
+      }
+
+      .now-serving__token {
+        font-size: clamp(2.75rem, 12vw, 4rem);
+      }
+
+      .summary__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 620px) {
+      .queue-card__header {
+        align-items: stretch;
+      }
+
+      .queue-card__header > div {
+        flex: 1 1 100%;
+      }
+
+      .queue-card__header .button {
+        width: 100%;
+      }
+
+      .token-row {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+          "number details"
+          "status action";
+        row-gap: 0.55rem;
+        column-gap: 0.75rem;
+      }
+
+      .token-number {
+        grid-area: number;
+      }
+
+      .token-details {
+        grid-area: details;
+      }
+
+      .status-pill {
+        grid-area: status;
+        justify-self: start;
+      }
+
+      .token-row .button[data-cancel] {
+        grid-area: action;
+      }
+
+      .filter {
+        min-height: 44px;
+      }
+
+      .button--small {
+        min-height: 44px;
+        padding: 0.55rem 0.9rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        width: calc(100% - 1.5rem);
+      }
+
+      .main {
+        padding-top: 1.5rem;
+      }
+
+      .brand__subtitle {
+        font-size: 0.75rem;
+      }
+
+      .summary-card {
+        padding: 0.8rem 0.9rem;
+      }
+
+      .summary-card__value {
+        font-size: 1.45rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+</head>
 <body>
-  <h1>Clinic Tokens</h1>
-  <p>Not built yet. Write the specs first.</p>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="app-header">
+    <div class="container app-header__inner">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+            <path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" fill="currentColor"></path>
+          </svg>
+        </span>
+        <div class="brand__text">
+          <h1 class="brand__title">Clinic Tokens</h1>
+          <p class="brand__subtitle">Reception desk &middot; single-day queue</p>
+        </div>
+      </div>
+      <button type="button" id="reset-day" class="button button--danger-ghost">Start new day</button>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main">
+    <section class="now-serving" aria-labelledby="now-serving-heading">
+      <div class="now-serving__copy">
+        <h2 class="now-serving__heading" id="now-serving-heading">Now serving</h2>
+        <p class="now-serving__name" id="now-serving-name">No patient has been called yet.</p>
+        <p class="now-serving__note">Call the next patient when the doctor is ready.</p>
+      </div>
+      <div class="now-serving__badge">
+        <span class="now-serving__badge-label">Token</span>
+        <span class="now-serving__token" id="now-serving-token">&mdash;</span>
+      </div>
+    </section>
+
+    <section class="summary" aria-labelledby="summary-heading">
+      <h2 class="sr-only" id="summary-heading">Queue summary</h2>
+      <ul class="summary__grid">
+        <li class="summary-card">
+          <span class="summary-card__value" id="count-waiting">0</span>
+          <span class="summary-card__label"><span class="dot dot--waiting" aria-hidden="true"></span>Waiting</span>
+        </li>
+        <li class="summary-card">
+          <span class="summary-card__value" id="count-called">0</span>
+          <span class="summary-card__label"><span class="dot dot--called" aria-hidden="true"></span>Called</span>
+        </li>
+        <li class="summary-card">
+          <span class="summary-card__value" id="count-cancelled">0</span>
+          <span class="summary-card__label"><span class="dot dot--cancelled" aria-hidden="true"></span>Cancelled</span>
+        </li>
+        <li class="summary-card summary-card--capacity">
+          <span class="summary-card__value"><span id="capacity-used">0</span><span class="summary-card__slash">/</span><span id="capacity-limit">20</span></span>
+          <span class="summary-card__label"><span class="dot dot--capacity" aria-hidden="true"></span>Daily capacity</span>
+        </li>
+      </ul>
+    </section>
+
+    <div class="status-message" id="status-message" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="workspace">
+      <section class="card booking-card" aria-labelledby="booking-heading">
+        <h2 id="booking-heading">Book a patient</h2>
+        <p class="card__intro">Issue the next token at the desk.</p>
+
+        <form class="booking-form" id="booking-form" novalidate>
+          <div class="field">
+            <label for="patient-name">Patient name</label>
+            <input
+              id="patient-name"
+              name="name"
+              type="text"
+              autocomplete="off"
+              placeholder="e.g. Ali Raza"
+              required
+              aria-describedby="booking-hint"
+            >
+          </div>
+
+          <div class="field">
+            <label for="patient-phone">Phone number</label>
+            <input
+              id="patient-phone"
+              name="phone"
+              type="tel"
+              inputmode="tel"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="0300 1234567"
+              required
+              aria-describedby="booking-hint"
+            >
+          </div>
+
+          <p class="hint" id="booking-hint">Name needs 2 or more characters. Phone needs exactly 11 digits; spaces and dashes are fine.</p>
+
+          <button type="submit" class="button button--primary button--block">Book token</button>
+        </form>
+      </section>
+
+      <section class="card queue-card" aria-labelledby="queue-heading">
+        <div class="queue-card__header">
+          <div>
+            <h2 id="queue-heading">Today&rsquo;s queue</h2>
+            <p class="card__intro">Tokens appear in the order they were issued.</p>
+          </div>
+          <button type="button" id="call-next" class="button button--primary">Call next</button>
+        </div>
+
+        <div class="filters" role="group" aria-label="Filter tokens by status">
+          <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter" data-filter="waiting" aria-pressed="false">Waiting</button>
+          <button type="button" class="filter" data-filter="called" aria-pressed="false">Called</button>
+          <button type="button" class="filter" data-filter="cancelled" aria-pressed="false">Cancelled</button>
+        </div>
+
+        <ul class="token-list" id="token-list" aria-label="Token list"></ul>
+
+        <div class="empty-state" id="empty-state">
+          <p class="empty-state__title">No tokens yet</p>
+          <p class="empty-state__text">Book the first patient to start today&rsquo;s queue.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container app-footer__inner">
+      <p>Daily limit: 20 patients. Cancelled tokens do not count.</p>
+      <p>One waiting token per phone number.</p>
+    </div>
+  </footer>
+
+  <script src="logic.js"></script>
+  <script src="ui.js"></script>
 </body>
 </html>
